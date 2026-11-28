@@ -94,3 +94,25 @@ public func inferCurrentSSID(reported: String?, channel: Int?, rssi: Int, seen: 
     let matching = Set(seen.filter { $0.channel == channel && abs($0.rssi - rssi) <= 15 }.map(\.ssid))
     return matching.count == 1 ? matching.first : nil
 }
+
+/// macOS lets an app run one live Wi-Fi scan every 10 seconds. A scan asked
+/// for sooner gets the cached results of the previous one, and a scan for one
+/// network name caches only that network. Scanning several names back to back
+/// would therefore really look for the first one only.
+public struct ScanPacer {
+    /// A little over the system's 10 seconds, so timer slack can't undercut it.
+    public static let minimumGap: TimeInterval = 10.5
+    private var lastScan: Date?
+
+    public init() {}
+
+    /// How long to wait before the next scan will be a live one.
+    public func delay(now: Date) -> TimeInterval {
+        guard let lastScan else { return 0 }
+        return max(0, Self.minimumGap - now.timeIntervalSince(lastScan))
+    }
+
+    public mutating func noteScanned(at now: Date) {
+        lastScan = now
+    }
+}

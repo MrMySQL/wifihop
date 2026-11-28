@@ -1,4 +1,5 @@
 import AppKit
+import RoamCore
 import ServiceManagement
 import SwiftUI
 
@@ -105,7 +106,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 var title = ssid
                 if !passwords.has(ssid) {
                     title += "  (needs password)"
-                } else if let rssi = snapshot.seen[ssid] {
+                } else if let rssi = shownSignal(
+                    of: ssid, connectedTo: snapshot.connected ? snapshot.ssid : nil,
+                    liveRSSI: snapshot.rssi, seen: snapshot.seen) {
                     title += "  \(describeSignal(rssi))"
                 }
                 let item = info(title)

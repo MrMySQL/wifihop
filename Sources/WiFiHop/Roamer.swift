@@ -12,6 +12,15 @@ final class WiFiService {
     }
 
     private let client = CWWiFiClient.shared()
+    private var pacer = ScanPacer()
+
+    /// Waits out the system's scan throttle, then runs one scan.
+    private func liveScan(_ iface: CWInterface, for ssid: String?) throws -> Set<CWNetwork> {
+        let wait = pacer.delay(now: Date())
+        if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+        defer { pacer.noteScanned(at: Date()) }
+        return try iface.scanForNetworks(withName: ssid)
+    }
 
     func reading() -> Reading? {
         guard let iface = client.interface() else { return nil }
@@ -24,13 +33,14 @@ final class WiFiService {
     }
 
     /// Looks for each named network. Asking by name works without Location
-    /// permission, which a general scan does not.
+    /// permission, which a general scan does not. Each name gets its own live
+    /// scan, so this takes about 16 seconds per network.
     func scan(for ssids: [String]) -> [SeenNetwork] {
         guard let iface = client.interface() else { return [] }
         var seen: [SeenNetwork] = []
         for ssid in ssids {
             do {
-                let found = try iface.scanForNetworks(withName: ssid)
+                let found = try liveScan(iface, for: ssid)
                 for network in found {
                     seen.append(SeenNetwork(
                         ssid: ssid,
@@ -77,15 +87,17 @@ final class WiFiService {
     /// Strongest signal of each of the given networks that is in range right now.
     func survey(_ ssids: [String]) -> [String: Int] {
         guard let iface = client.interface() else { return [:] }
-        // One general scan refreshes the system's cache, which makes the
-        // by-name lookups below quick even with a long list of saved networks.
-        _ = try? iface.scanForNetworks(withName: nil)
+        // One general scan refreshes the system's cache. The by-name lookups
+        // below come within the scan throttle, so they read that cache, which
+        // keeps them quick even with a long list of saved networks.
+        _ = try? liveScan(iface, for: nil)
         var found: [String: Int] = [:]
         for ssid in ssids {
             guard let results = try? iface.scanForNetworks(withName: ssid),
                   let best = results.map(\.rssiValue).max() else { continue }
             found[ssid] = best
         }
+        pacer.noteScanned(at: Date())
         return found
     }
 
