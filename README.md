@@ -50,6 +50,7 @@ WiFiHop reads the signal strength every 10 seconds.
 
 1. When the signal stays below the weak threshold for three readings in a row, it looks for your other ticked networks.
 2. It switches only if one of them is stronger by at least the required gain.
+   macOS allows an app one live scan every 10 seconds, so WiFiHop looks for one network at a time. Each network adds about 16 seconds to the search.
 3. After a switch it waits 60 seconds before considering another.
 4. If a network rejects a join, WiFiHop skips it for 10 minutes.
 
