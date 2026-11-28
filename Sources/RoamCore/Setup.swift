@@ -69,3 +69,11 @@ public func setupRows(
         .sorted { $0.ssid.localizedCaseInsensitiveCompare($1.ssid) == .orderedAscending }
     return near + far
 }
+
+/// The signal to show next to a network in the menu. The connected network
+/// gets the live reading: its last scan can be minutes old, from before the
+/// Mac was carried away from it. Other networks show their last scan, or nil
+/// when none has found them.
+public func shownSignal(of ssid: String, connectedTo current: String?, liveRSSI: Int, seen: [String: Int]) -> Int? {
+    ssid == current ? liveRSSI : seen[ssid]
+}
